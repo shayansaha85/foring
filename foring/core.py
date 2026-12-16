@@ -3,6 +3,8 @@ import json
 import pickle
 import plistlib
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
+from io import StringIO
 from pathlib import Path
 
 # --- HANDLERS ---
@@ -19,6 +21,35 @@ def _write_csv(data, filepath):
             writer.writerows(data)
         else:
             writer.writerow(data)
+
+def _read_tsv(filepath):
+    with open(filepath, 'r', encoding='utf-8', newline='') as f:
+        return list(csv.reader(f, dialect='excel-tab'))
+
+def _write_tsv(rows, filepath):
+    buffer = StringIO(newline='')
+    csv.writer(buffer, dialect='excel-tab').writerows(rows)
+    Path(filepath).write_bytes(buffer.getvalue().encode('utf-8'))
+
+def _reject_jsonl_constant(value):
+    raise ValueError(f'{value} is not a valid JSON value')
+
+def _read_jsonl(filepath):
+    records = []
+    with open(filepath, 'r', encoding='utf-8', newline='\n') as f:
+        for line_number, line in enumerate(f, start=1):
+            try:
+                records.append(json.loads(line, parse_constant=_reject_jsonl_constant))
+            except ValueError as exc:
+                raise ValueError(f'{filepath}:{line_number}: {exc}') from exc
+    return records
+
+def _write_jsonl(records, filepath):
+    if isinstance(records, (str, bytes, bytearray, Mapping)):
+        raise TypeError('JSON Lines data must be an iterable of JSON values')
+    # Serialize before opening the file so invalid data cannot truncate it.
+    text = ''.join(json.dumps(record, allow_nan=False) + '\n' for record in records)
+    Path(filepath).write_bytes(text.encode('utf-8'))
 
 def _read_ini(filepath):
     import configparser
@@ -67,6 +98,9 @@ HANDLERS = {
                 lambda d, p: Path(p).write_bytes(pickle.dumps(d))),
     
     '.csv': (_read_csv, _write_csv),
+    '.tsv': (_read_tsv, _write_tsv),
+    '.jsonl': (_read_jsonl, _write_jsonl),
+    '.ndjson': (_read_jsonl, _write_jsonl),
     
     '.ini': (_read_ini, _write_ini),
     '.plist': (lambda p: plistlib.loads(Path(p).read_bytes()), 

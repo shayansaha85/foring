@@ -425,6 +425,32 @@ print(f"File size: {len(raw_data)} bytes")
 # Works seamlessly with images, PDFs, ZIP archives, etc.
 ```
 
+---
+### 13. TSV Files
+
+Tab-separated files use one iterable per row. Reading returns a list of rows with text cells. Wrap a single row in a list before writing.
+
+```python
+import foring.core as fc
+
+rows = [["ID", "Item"], ["101", "Laptop"]]
+fc.write(rows, "inventory.tsv")
+print(fc.read("inventory.tsv")[1])  # ['101', 'Laptop']
+```
+
+---
+### 14. JSON Lines Files (JSONL & NDJSON)
+
+Each UTF-8 line contains one JSON value. Pass an iterable of values to write and get a list of values back when reading. Blank or malformed lines raise a `ValueError` with the filename and line number.
+
+```python
+import foring.core as fc
+
+records = [{"event": "started"}, {"event": "finished"}]
+fc.write(records, "events.jsonl")
+print(fc.read("events.jsonl")[0])  # {'event': 'started'}
+```
+
 
 ## 📄 License
 This project is open-source software licensed under the terms of the MIT License. Feel free to use, modify, and distribute it as needed!
